@@ -226,7 +226,7 @@ public class TvScreen extends Presentation {
             midSet[k].setText(String.valueOf(m.sets[tm]));
             midSet[k].setBackground(rounded(COLORS[tm], 12));
         }
-        setRow.setVisibility(m.bestOf > 1 ? View.VISIBLE : View.GONE);
+        setRow.setVisibility(View.VISIBLE);
         setNum.setText(m.isOver() ? "SELESAI" : m.superTb ? "SUPER TB" : "SET " + m.currentSetNumber());
         status.setText(statusText);
         status.setVisibility(statusText.length() == 0 ? View.INVISIBLE : View.VISIBLE);

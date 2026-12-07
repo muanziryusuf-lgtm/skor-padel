@@ -364,14 +364,31 @@ public class MainActivity extends Activity {
         LinearLayout gr = new LinearLayout(this);
         for (int k = 0; k < 2; k++) {
             midGame[k] = text(landscape ? Math.min(80, gameH * 0.62f) : 40, Color.WHITE, true);
-            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(landscape ? (midW - 10) / 2f : 56), dp(landscape ? gameH : 56));
+            LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(landscape ? (midW - 10) / 2f : 56), landscape ? ViewGroup.LayoutParams.MATCH_PARENT : dp(56));
+            if (landscape) {
+                final TextView gt = midGame[k];
+                gt.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                    @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                        int hh = b - t;
+                        if (hh <= 0 || hh == ob - ot) return;
+                        final float px = Math.min(dp(80), hh * 0.68f);
+                        gt.post(new Runnable() { @Override public void run() { gt.setTextSize(TypedValue.COMPLEX_UNIT_PX, px); } });
+                    }
+                });
+            }
             if (k == 1) glp.leftMargin = dp(6);
             gr.addView(midGame[k], glp);
         }
-        LinearLayout.LayoutParams grlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams grlp = landscape
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         grlp.topMargin = dp(3);
         gameBox.addView(gr, grlp);
-        midCol.addView(gameBox);
+        if (landscape) {
+            // GAME mengisi sisa ruang (maks 140dp), jadi SET n, SET MENANG dan FAULT SERVIS selalu muat
+            LinearLayout.LayoutParams gbl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f);
+            midCol.addView(gameBox, gbl);
+        } else midCol.addView(gameBox);
         midGameH = dp(landscape ? gameH : 56);
         midGameHSmall = dp(landscape ? Math.max(56, gameH * 0.7f) : 56);
         setRow = new LinearLayout(this);
@@ -402,14 +419,6 @@ public class MainActivity extends Activity {
                 : new LinearLayout.LayoutParams(dp(110), dp(48));
         if (landscape) fblp.topMargin = dp(7); else fblp.leftMargin = dp(10);
         midCol.addView(faultBtn, fblp);
-        if (landscape) {
-            final View gbox = gameBox, glab = gl, fbtn = faultBtn, snum = setNumTv;
-            midCol.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
-                    fitMidCol(snum, glab, fbtn);
-                }
-            });
-        }
 
         // Panel tim
         LinearLayout panels = new LinearLayout(this);
@@ -734,8 +743,7 @@ public class MainActivity extends Activity {
             midSet[k].setText(String.valueOf(match.sets[tm]));
             midSet[k].setBackground(rounded(TEAM_COLORS[tm], 10));
         }
-        int srv = match.bestOf > 1 ? View.VISIBLE : View.GONE;
-        if (setRow.getVisibility() != srv) { setRow.setVisibility(srv); midCol.requestLayout(); }
+        setRow.setVisibility(View.VISIBLE);
         setNumTv.setText(match.isOver() ? "SELESAI" : match.superTb ? "SUPER TB" : "SET " + match.currentSetNumber());
         String h = pillText(swapped ? 1 : 0);
         historyTv.setText(h);
