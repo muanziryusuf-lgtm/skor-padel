@@ -1078,6 +1078,14 @@ public class MainActivity extends Activity {
         fxc.setText("Efek sorakan, fanfare & bel");
         fxc.setChecked(fxOn);
         box.addView(fxc);
+        TextView lblP = new TextView(this);
+        lblP.setText("Posisi tim di layar (juga berlaku untuk mirror ke TV):");
+        lblP.setPadding(0, dp(12), 0, 0);
+        box.addView(lblP);
+        final CheckBox swc = new CheckBox(this);
+        swc.setText("Tukar posisi tim di layar (kiri ⇄ kanan)");
+        swc.setChecked(swapped);
+        box.addView(swc);
         TextView lblT = new TextView(this);
         lblT.setText("Layar TV (Smart View):");
         lblT.setPadding(0, dp(12), 0, 0);
@@ -1117,6 +1125,7 @@ public class MainActivity extends Activity {
                         fxOn = fxc.isChecked();
                         tvOn = tvc.isChecked();
                         tvFlip = tvf.isChecked();
+                        if (swc.isChecked() != swapped) { swapped = swc.isChecked(); applySides(); }
                         board.stopVoice();
                         int l = lg.getCheckedRadioButtonId() == 2001 ? Announcer.LANG_EN : Announcer.LANG_ID;
                         if (l != lang) { lang = l; applyLang(); }
