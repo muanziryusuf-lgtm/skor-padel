@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skor Padel</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/board.css">
+</head>
+<body class="display board">
+<div id="app">
+  <div class="bar">
+    <img class="logo" src="/logo.png" alt="MALEA">
+    <div class="status"><span id="status"></span></div>
+    <div class="right">
+      <button class="btn kom" id="komBtn">💬&nbsp;KOMENTATOR&nbsp;▾</button>
+      <button class="btn timer" id="timer"><span class="tg" id="tg">▶</span><span id="tt">00:00:00</span></button>
+    </div>
+  </div>
+  <main class="panels" id="panels">
+    <section class="panel c0" id="p0">
+      <div class="namerow"><img class="sball" id="ball0" src="/ball.png" alt=""><span class="name" id="name0">TIM A</span></div>
+      <div class="badges"><div class="badge" id="badge0">⚠ SERVIS KE-2</div><div class="badge juara" id="juara0">🏆&nbsp; JUARA</div><div class="tag" id="tag0"></div></div>
+      <div class="point" id="pt0"><span>0</span></div>
+    </section>
+    <div class="mid" id="mid">
+      <div class="setnum" id="setnum">SET 1</div>
+      <div class="mlab">GAME</div>
+      <div class="mrow game" id="grow"><div class="mbox" id="mg0">0</div><div class="mbox" id="mg1">0</div></div>
+      <div class="mlab">SET MENANG</div>
+      <div class="mrow set"><div class="mbox" id="ms0">0</div><div class="mbox" id="ms1">0</div></div>
+      <button class="btn faultbtn" id="faultBtn">⚠&nbsp;FAULT SERVIS</button>
+    </div>
+    <section class="panel c1" id="p1">
+      <div class="namerow"><img class="sball" id="ball1" src="/ball.png" alt=""><span class="name" id="name1">TIM B</span></div>
+      <div class="badges"><div class="badge" id="badge1">⚠ SERVIS KE-2</div><div class="badge juara" id="juara1">🏆&nbsp; JUARA</div><div class="tag" id="tag1"></div></div>
+      <div class="point" id="pt1"><span>0</span></div>
+    </section>
+  </main>
+  <div class="bottom">
+    <button class="btn" id="undoBtn"><span class="ic">↶</span>UNDO</button>
+    <button class="btn" id="swapBtn"><span class="ic">⇄</span>TUKAR POSISI</button>
+    <button class="btn" id="serveBtn"><img src="/ball.png" alt="">SERVIS</button>
+    <button class="btn" id="menuBtn"><span class="ic">☰</span>MENU</button>
+    <button class="btn red" id="resetBtn"><span class="ic">↻</span>RESET</button>
+  </div>
+</div>
+
+<div class="drop" id="drop"></div>
+<div id="modal" class="overlay"><div class="dialog" id="dialog"></div></div>
+<div id="toast" class="toast"></div>
+
+<script>window.SP = {board: true};</script>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  let S = null, lastPointKey = 0, timerMs = 0, timerRun = false, timerAt = Date.now();
+
+  // ---------- tampilan ----------
+  // slot 0 = kiri layar, slot 1 = kanan layar; tim mana yang di kiri ikut TUKAR POSISI
+  const teamAt = slot => (S && S.swapped ? 1 - slot : slot);
+  function render(st) {
+    S = st;
+    const panels = $('panels'), L = teamAt(0), R = teamAt(1);
+    if (panels.firstElementChild !== $('p' + L)) { panels.insertBefore($('p' + L), $('mid')); panels.appendChild($('p' + R)); }
+    const over = st.winner >= 0;
+    for (let i = 0; i < 2; i++) {
+      $('name' + i).textContent = st.names[i];
+      const pt = over ? (st.winner === i ? '🏆' : '') : st.pointText[i];
+      if ($('pt' + i).textContent !== pt) { $('pt' + i).firstChild.textContent = pt; }
+      $('ball' + i).classList.toggle('off', over || st.server !== i);
+      $('badge' + i).classList.toggle('show', !over && st.fault > 0 && st.server === i);
+      $('juara' + i).classList.toggle('show', over && st.winner === i);
+      const ns = st.settings.voiceMode === 0 ? st.nameState[i] : '';
+      $('tag' + i).textContent = ns === 'recording' ? '🎤 merekam suara nama…' : ns === 'error' ? '✗ suara nama belum terekam (cek internet)' : '';
+    }
+    [L, R].forEach((t, k) => {
+      $('mg' + k).textContent = st.games[t]; $('mg' + k).className = 'mbox c' + t;
+      $('ms' + k).textContent = st.sets[t]; $('ms' + k).className = 'mbox c' + t;
+    });
+    $('setnum').textContent = st.setLabel;
+    $('status').textContent = over ? '🏆 ' + st.names[st.winner] + ' MENANG!' : st.status;
+    timerMs = st.timerMs; timerRun = st.timerRun; timerAt = Date.now(); tick();
+    if ($('drop').classList.contains('show')) komentator(true);
+    fit();
+  }
+  // ukuran angka besar mengikuti ruang panel (seperti aplikasi HP)
+  function fit() {
+    for (let i = 0; i < 2; i++) {
+      const el = $('pt' + i), h = el.clientHeight, w = el.clientWidth;
+      const txt = el.textContent, wide = txt.length >= 2 ? 1.2 : 0.7;
+      el.style.fontSize = Math.max(20, txt === '🏆' ? Math.min(h * 0.5, w * 0.45) : Math.min(h * 0.92 / 0.72, w * 0.92 / wide)) + 'px';
+      const nm = $('name' + i), row = nm.parentNode;
+      nm.style.fontSize = '';
+      const avail = $('p' + i).clientWidth * 0.94 - (row.firstElementChild.offsetWidth + 20);
+      if (nm.scrollWidth > avail && avail > 0) nm.style.fontSize = Math.max(14, parseFloat(getComputedStyle(nm).fontSize) * avail / nm.scrollWidth) + 'px';
+    }
+    const gh = $('grow').clientHeight, gw = $('mg0').clientWidth;
+    for (let k = 0; k < 2; k++) $('mg' + k).style.fontSize = Math.max(16, Math.min(gh * 0.8, gw * 0.95 / ($('mg' + k).textContent.length > 1 ? 1.15 : 0.62))) + 'px';
+    const stt = $('status'), box = stt.parentNode;
+    stt.style.fontSize = '';
+    const side = Math.max(document.querySelector('.bar .logo').getBoundingClientRect().right, window.innerWidth - $('komBtn').getBoundingClientRect().left) + 12;
+    box.style.padding = '0 ' + side + 'px';
+    const room = box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) - parseFloat(getComputedStyle(box).paddingRight);
+    if (stt.scrollWidth > room && room > 0) stt.style.fontSize = parseFloat(getComputedStyle(stt).fontSize) * room / stt.scrollWidth * 0.95 + 'px';
+    const sn = $('setnum');
+    sn.style.fontSize = '';
+    if (sn.scrollWidth > sn.clientWidth) sn.style.fontSize = parseFloat(getComputedStyle(sn).fontSize) * sn.clientWidth / sn.scrollWidth * 0.92 + 'px';
+  }
+  window.addEventListener('resize', fit);
+  function tick() {
+    const ms = timerMs + (timerRun ? Date.now() - timerAt : 0), t = Math.floor(ms / 1000);
+    const p = n => (n < 10 ? '0' : '') + n;
+    $('tg').textContent = timerRun ? '▶' : '❚❚';
+    $('tt').textContent = p(Math.floor(t / 3600)) + ':' + p(Math.floor(t / 60) % 60) + ':' + p(t % 60);
+    $('timer').classList.toggle('paused', !timerRun);
+  }
+  setInterval(tick, 500);
+
+  function flash(t) { const p = $('p' + t); p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); }
+
+  SP.connect(function (msg) {
+    if (msg.cue && S && msg.state.swapped !== S.swapped) SP.toast('Posisi tim ditukar');
+    render(msg.state);
+    if (msg.cue) Voice.play(msg.cue, msg.state);
+  }, function () {});
+
+  // ---------- suara aktif otomatis (atau pada klik / tombol pertama) ----------
+  Voice.unlock();
+  const wake = () => Voice.unlock();
+  document.addEventListener('click', wake, true);
+  document.addEventListener('keydown', wake, true);
+
+  // ---------- aksi ----------
+  function point(t) { if (!S || S.winner >= 0) return; flash(t); SP.cmd({cmd: 'point', team: t}); }
+  const undo = () => SP.cmd({cmd: 'undo'});
+  const swap = () => SP.cmd({cmd: 'swap'});
+  const fault = () => { if (S && S.winner < 0) SP.cmd({cmd: 'fault'}); };
+  const timer = () => { SP.cmd({cmd: 'timer'}); SP.toast(timerRun ? 'Timer dijeda' : 'Timer berjalan'); };
+  $('p0').onclick = () => point(0);
+  $('p1').onclick = () => point(1);
+  $('undoBtn').onclick = undo;
+  $('swapBtn').onclick = swap;
+  $('serveBtn').onclick = () => serve();
+  $('menuBtn').onclick = () => menu();
+  $('resetBtn').onclick = () => reset();
+  $('faultBtn').onclick = fault;
+  $('timer').onclick = timer;
+  $('komBtn').onclick = e => { e.stopPropagation(); $('drop').classList.contains('show') ? closeDrop() : komentator(); };
+  document.addEventListener('click', e => { if (!$('drop').contains(e.target)) closeDrop(); });
+
+  // ---------- komentator ----------
+  function komentator(keepFocus) {
+    const d = $('drop'), r = $('komBtn').getBoundingClientRect();
+    d.style.left = Math.max(8, Math.min(r.left, window.innerWidth - d.offsetWidth - 12, window.innerWidth - 452)) + 'px'; d.style.top = (r.bottom + 6) + 'px';
+    d.innerHTML = [0, 1, 2].map(k => {
+      const t = S.comments[k], empty = !t;
+      const rec = S.commentState[k] === 'recording' ? ' 🎤' : '';
+      return `<div class="drow"><button class="say ${empty ? 'empty' : ''}" data-k="${k}">${empty ? 'Komentar ' + (k + 1) + ': belum diisi' : '🔊 ' + SP.esc(t) + rec}</button><button class="edit" data-e="${k}">✏️</button></div>`;
+    }).join('') + '<div class="dhint">Tombol 7 / 8 / 9 = putar komentar 1 / 2 / 3</div>';
+    d.classList.add('show');
+    d.querySelectorAll('.say').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.k; closeDrop(); S.comments[k] ? playComment(k) : editComment(k); });
+    d.querySelectorAll('.edit').forEach(b => b.onclick = e => { e.stopPropagation(); closeDrop(); editComment(+b.dataset.e); });
+    if (!keepFocus) d.querySelector('.say').focus();
+  }
+  function closeDrop() { $('drop').classList.remove('show'); }
+  function playComment(k) {
+    if (!S.comments[k]) return editComment(k);
+    if (S.settings.voiceMode === 2) return SP.toast('Suara sedang mati (Menu → Pengaturan)');
+    SP.cmd({cmd: 'comment_play', k: k});
+  }
+  function editComment(k) {
+    Modal.form('Komentar ' + (k + 1), `
+      <label>Kalimat yang diucapkan pembawa acara<input type="text" id="cm" maxlength="120" style="text-transform:none" value="${SP.esc(S.comments[k])}" placeholder="Tulis kalimat komentator…"></label>
+      <p class="muted">Kalimat direkam dengan suara pembawa acara (laptop perlu internet sekali). Kosongkan lalu Simpan untuk menghapus.</p>`,
+      () => { SP.cmd({cmd: 'comment_set', k: k, text: $('cm').value}); SP.toast($('cm').value.trim() ? '🎤 Menyiapkan suara komentar…' : 'Komentar dihapus'); });
+  }
+
+  // ---------- dialog ----------
+  function menu() {
+    Modal.list('Menu', [
+      ['✏  Ganti nama tim', names],
+      ['⚙  Pengaturan (aturan, set, suara)', settings],
+      ['💬  Komentator', () => komentator()],
+      ['⏱  Jeda / jalankan timer', timer],
+      ['📱  Remote dari HP (scan QR)', remote],
+      ['⛶  Layar penuh (F11)', () => fullscreen()],
+      ['❓  Tombol keyboard', help],
+      ['✖  Keluar dari Skor Padel', quit],
+    ]);
+  }
+  function remote() {
+    Modal.list('Remote dari HP', []);
+    document.querySelector('#dialog .items').innerHTML = `<div class="qrbox"><img src="/qr.png?t=${Date.now()}" alt="QR"><div class="url">${SP.esc(S.remoteUrl)}</div>
+      <p class="muted">HP harus tersambung ke Wi-Fi yang sama dengan laptop. Scan QR dengan kamera HP, lalu tombol di HP bisa menambah poin, undo, dan pilih servis.</p></div>`;
+  }
+  function help() {
+    Modal.list('Tombol keyboard', [
+      ['← / A / 1   poin tim di KIRI layar', () => {}], ['→ / L / 2   poin tim di KANAN layar', () => {}],
+      ['↓ / Backspace / Z   undo', () => {}], ['↑ / S   pilih yang servis', () => {}],
+      ['F   fault servis (2x = double fault)', () => {}], ['T   tukar posisi', () => {}],
+      ['P / Spasi   jeda / jalankan timer', () => {}], ['K   komentator  •  7 / 8 / 9 putar komentar', () => {}],
+      ['R   reset  •  Enter / M   menu  •  Esc   tutup  •  F11   layar penuh', () => {}],
+    ]);
+  }
+  function fullscreen() {
+    const d = document, el = d.documentElement;
+    const cur = d.fullscreenElement || d.webkitFullscreenElement;
+    try {
+      if (!cur) { const f = el.requestFullscreen || el.webkitRequestFullscreen; if (f) { const r = f.call(el); if (r && r.then) r.then(() => { try { navigator.keyboard && navigator.keyboard.lock(['Escape']); } catch (e) {} }, () => {}); } }
+      else { const x = d.exitFullscreen || d.webkitExitFullscreen; if (x) x.call(d); }
+    } catch (e) { SP.toast('Tekan F11 untuk layar penuh'); }
+  }
+  function quit() {
+    Modal.choice('Keluar dari Skor Padel? Skor tetap tersimpan.', [['Ya, keluar', () => {
+      SP.cmd({cmd: 'quit'});
+      setTimeout(() => { try { window.close(); } catch (e) {} document.body.innerHTML = '<p style="font-size:4vh;text-align:center;margin-top:40vh">Skor Padel sudah ditutup. Jendela ini boleh ditutup.</p>'; }, 300);
+    }], ['Batal', () => {}]], 1);
+  }
+  function serve() {
+    if (!S || S.winner >= 0) return;
+    const L = teamAt(0), R = teamAt(1);
+    Modal.choice('Siapa yang servis?', [[S.names[L], () => SP.cmd({cmd: 'server', team: L})], [S.names[R], () => SP.cmd({cmd: 'server', team: R})]], S.server === L ? 0 : 1);
+    tint();
+  }
+  function reset() {
+    const L = teamAt(0), R = teamAt(1);
+    Modal.choice('Reset pertandingan? Skor & timer kembali ke 0. Siapa yang servis duluan?', [
+      ['RESET, ' + S.names[L] + ' servis', () => { SP.cmd({cmd: 'reset', team: L}); SP.toast('Pertandingan baru dimulai'); }],
+      ['RESET, ' + S.names[R] + ' servis', () => { SP.cmd({cmd: 'reset', team: R}); SP.toast('Pertandingan baru dimulai'); }],
+      ['Batal', () => {}]], S.winner >= 0 ? 0 : (S.server === L ? 0 : 1));
+    tint();
+  }
+  // warna pilihan mengikuti warna tim di layar
+  function tint() {
+    const c = document.querySelectorAll('#dialog .choice');
+    for (let s = 0; s < 2 && s < c.length; s++) { c[s].classList.remove('c0', 'c1'); c[s].classList.add('c' + teamAt(s)); }
+    if (c[2]) c[2].classList.remove('c2');
+  }
+  function names() {
+    Modal.form('Nama tim', `
+      <label>Tim hijau<input id="n0" maxlength="24" value="${SP.esc(S.names[0])}"></label>
+      <label>Tim biru<input id="n1" maxlength="24" value="${SP.esc(S.names[1])}"></label>
+      <p class="muted">${S.recordable ? 'Nama baru direkam otomatis dengan suara pembawa acara (laptop perlu internet sekali per nama).' : 'Nama dibacakan suara laptop.'}</p>`,
+      () => SP.cmd({cmd: 'names', names: [$('n0').value, $('n1').value]}));
+  }
+  function settings() {
+    const r = S.rule, v = S.settings.voiceMode;
+    Modal.form('Pengaturan', `
+      <fieldset><legend>Aturan 40-40</legend>
+        <label class="opt"><input type="radio" name="rule" value="star" ${r === 'star' ? 'checked' : ''}> Deuce 40 → 45 → 50 golden point</label>
+        <label class="opt"><input type="radio" name="rule" value="golden" ${r === 'golden' ? 'checked' : ''}> Golden point langsung di 40-40</label>
+        <label class="opt"><input type="radio" name="rule" value="adv" ${r === 'adv' ? 'checked' : ''}> Advantage biasa (tanpa batas)</label></fieldset>
+      <fieldset><legend>Jumlah set</legend>
+        ${[1, 3, 5].map(n => `<label class="opt inl"><input type="radio" name="bo" value="${n}" ${S.bestOf === n ? 'checked' : ''}> ${n === 1 ? '1 set' : 'Best of ' + n}</label>`).join('')}
+        <label class="opt"><input type="checkbox" id="stb" ${S.superTieBreak ? 'checked' : ''}> Set penentu = super tie-break (10 poin)</label></fieldset>
+      <fieldset><legend>Suara skor</legend>
+        ${['Pembawa acara (meriah)', 'Suara laptop (menyebut nama tim)', 'Tanpa suara'].map((t, i) => `<label class="opt"><input type="radio" name="vm" value="${i}" ${v === i ? 'checked' : ''}> ${t}</label>`).join('')}
+        <label class="opt"><input type="checkbox" id="fx" ${S.settings.fx ? 'checked' : ''}> Efek sorakan, fanfare &amp; bel</label>
+        <label class="opt inl"><input type="radio" name="lg" value="0" ${S.settings.lang === 0 ? 'checked' : ''}> Indonesia</label>
+        <label class="opt inl"><input type="radio" name="lg" value="1" ${S.settings.lang === 1 ? 'checked' : ''}> English</label></fieldset>
+      <fieldset><legend>Posisi tim di layar</legend>
+        <label class="opt"><input type="checkbox" id="swc" ${S.swapped ? 'checked' : ''}> Tukar posisi tim di layar (kiri ⇄ kanan)</label></fieldset>`,
+      () => {
+        const q = s => document.querySelector(s);
+        SP.cmd({cmd: 'rules', rule: q('input[name=rule]:checked').value, bestOf: +q('input[name=bo]:checked').value, superTieBreak: $('stb').checked, swapped: $('swc').checked});
+        SP.cmd({cmd: 'settings', settings: {voiceMode: +q('input[name=vm]:checked').value, fx: $('fx').checked, lang: +q('input[name=lg]:checked').value}});
+      });
+  }
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', e => {
+    if (Modal.open) return Modal.key(e);
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if ($('drop').classList.contains('show')) {
+      if (k === 'Escape' || k === 'k') { e.preventDefault(); closeDrop(); return; }
+      if (k === 'ArrowDown' || k === 'ArrowUp') {
+        e.preventDefault();
+        const els = Array.from($('drop').querySelectorAll('button'));
+        let i = els.indexOf(document.activeElement);
+        i = k === 'ArrowDown' ? (i + 1) % els.length : (i <= 0 ? els.length - 1 : i - 1);
+        els[i].focus(); return;
+      }
+      if (k === 'Enter') return; // tombol yang sedang dipilih
+    }
+    if (!S) return;
+    let act = null, isPoint = false;
+    if (['ArrowLeft', 'a', '1', 'PageUp'].includes(k)) { act = () => point(teamAt(0)); isPoint = true; }
+    else if (['ArrowRight', 'l', '2', 'PageDown'].includes(k)) { act = () => point(teamAt(1)); isPoint = true; }
+    else if (['ArrowDown', 'Backspace', 'z', '0', 'Delete'].includes(k)) act = undo;
+    else if (['ArrowUp', 's'].includes(k)) act = serve;
+    else if (['Enter', 'm', 'ContextMenu'].includes(k)) act = menu;
+    else if (k === 'f') act = fault;
+    else if (k === 't') act = swap;
+    else if (k === 'p' || k === ' ') act = timer;
+    else if (k === 'k') act = () => komentator();
+    else if (k === 'r') act = reset;
+    else if (k === '7' || k === '8' || k === '9') act = () => playComment(+k - 7);
+    else if (k === 'n') act = names;
+    else if (k === 'Escape') { e.preventDefault(); return; }
+    if (!act) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (isPoint) { const now = Date.now(); if (now - lastPointKey < 300) return; lastPointKey = now; }
+    act();
+  });
+})();
+</script>
+</body>
+</html>

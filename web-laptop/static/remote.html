@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0f14">
+<title>Remote Skor Padel</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="remote">
+<div class="rwrap">
+  <div class="rhead"><span>REMOTE SKOR PADEL</span><span id="conn" class="conn">● tersambung</span></div>
+  <div id="offline" class="offline">Tidak tersambung ke laptop. Pastikan HP di Wi-Fi yang sama dan program Skor Padel masih jalan.</div>
+  <div id="hist" class="rhist"></div>
+  <div id="status" class="rstatus"></div>
+  <div class="rbtns">
+    <button class="rteam t0" id="b0"><span class="rplus">+ POIN</span><span class="rn"><span class="ball-s" id="s0">● </span><span id="n0">TIM A</span></span><span class="rp" id="p0">0</span><span class="rg" id="g0"></span></button>
+    <button class="rteam t1" id="b1"><span class="rplus">+ POIN</span><span class="rn"><span class="ball-s" id="s1">● </span><span id="n1">TIM B</span></span><span class="rp" id="p1">0</span><span class="rg" id="g1"></span></button>
+  </div>
+  <div class="rrow">
+    <button id="undo">↩ UNDO</button>
+    <button id="serve">🎾 SERVIS</button>
+    <button id="more">⚙ LAINNYA</button>
+  </div>
+  <div class="rmore" id="morebox">
+    <h3>Nama tim</h3>
+    <label>Tim kiri (hijau)<input type="text" id="in0" maxlength="24"></label>
+    <label>Tim kanan (biru)<input type="text" id="in1" maxlength="24"></label>
+    <button class="save" id="saveNames">Simpan nama</button>
+    <h3>Aturan</h3>
+    <label>Aturan 40-40
+      <select id="rule"><option value="star">Deuce 40 → 45 → 50 golden point</option><option value="golden">Golden point langsung di 40-40</option><option value="adv">Advantage biasa</option></select></label>
+    <label>Jumlah set
+      <select id="bo"><option value="1">1 set</option><option value="3">Best of 3</option><option value="5">Best of 5</option></select></label>
+    <label><input type="checkbox" id="stb"> Set penentu = super tie-break (10 poin)</label>
+    <label>Suara di laptop
+      <select id="vm"><option value="0">Pembawa acara (meriah)</option><option value="1">Suara laptop (menyebut nama)</option><option value="2">Tanpa suara</option></select></label>
+    <label><input type="checkbox" id="fx"> Efek sorakan, fanfare &amp; bel</label>
+    <button class="save" id="saveRules">Simpan aturan</button>
+    <h3>Pertandingan baru</h3>
+    <div class="rrow"><button class="danger" id="reset0">RESET, <span id="rn0"></span> servis</button><button class="danger" id="reset1">RESET, <span id="rn1"></span> servis</button></div>
+  </div>
+</div>
+<div id="serveBox" class="overlay"><div class="dialog"><h2>Siapa yang servis?</h2><div class="choices"><button class="choice c0" id="sv0"></button><button class="choice c1" id="sv1"></button></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  let S = null, last = 0, filled = false;
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} };
+
+  function render(st) {
+    S = st;
+    for (let i = 0; i < 2; i++) {
+      $('n' + i).textContent = st.names[i];
+      $('rn' + i).textContent = st.names[i];
+      $('sv' + i).textContent = st.names[i];
+      $('p' + i).textContent = st.winner >= 0 ? (st.winner === i ? '🏆' : '–') : st.pointText[i];
+      $('g' + i).textContent = 'SET ' + st.sets[i] + '   •   GAME ' + st.games[i];
+      $('s' + i).style.visibility = st.winner < 0 && st.server === i ? 'visible' : 'hidden';
+    }
+    $('hist').textContent = st.history;
+    $('status').textContent = st.winner >= 0 ? '🏆 ' + st.names[st.winner] + ' MENANG!' : st.status;
+    if (!filled) {
+      filled = true;
+      $('in0').value = st.names[0]; $('in1').value = st.names[1];
+      $('rule').value = st.rule; $('bo').value = String(st.bestOf); $('stb').checked = st.superTieBreak;
+      $('vm').value = String(st.settings.voiceMode); $('fx').checked = st.settings.fx;
+    }
+  }
+  SP.connect(m => render(m.state), ok => {
+    $('offline').classList.toggle('show', !ok);
+    $('conn').classList.toggle('off', !ok);
+    $('conn').textContent = ok ? '● tersambung' : '● terputus';
+  });
+
+  function point(t) {
+    const now = Date.now();
+    if (now - last < 250) return;
+    last = now; buzz();
+    SP.cmd({cmd: 'point', team: t});
+  }
+  $('b0').onclick = () => point(0);
+  $('b1').onclick = () => point(1);
+  $('undo').onclick = () => { buzz(); SP.cmd({cmd: 'undo'}); };
+  $('serve').onclick = () => $('serveBox').classList.add('show');
+  $('sv0').onclick = () => { $('serveBox').classList.remove('show'); SP.cmd({cmd: 'server', team: 0}); };
+  $('sv1').onclick = () => { $('serveBox').classList.remove('show'); SP.cmd({cmd: 'server', team: 1}); };
+  $('serveBox').onclick = e => { if (e.target === $('serveBox')) $('serveBox').classList.remove('show'); };
+  $('more').onclick = () => { filled = false; if (S) render(S); $('morebox').classList.toggle('show'); };
+  $('saveNames').onclick = () => { SP.cmd({cmd: 'names', names: [$('in0').value, $('in1').value]}); SP.toast('Nama disimpan'); };
+  $('saveRules').onclick = () => {
+    SP.cmd({cmd: 'rules', rule: $('rule').value, bestOf: +$('bo').value, superTieBreak: $('stb').checked});
+    SP.cmd({cmd: 'settings', settings: {voiceMode: +$('vm').value, fx: $('fx').checked, lang: S ? S.settings.lang : 0}});
+    SP.toast('Aturan disimpan');
+  };
+  function reset(t) { if (confirm('Reset pertandingan? Semua skor kembali ke 0.')) { SP.cmd({cmd: 'reset', team: t}); $('morebox').classList.remove('show'); } }
+  $('reset0').onclick = () => reset(0);
+  $('reset1').onclick = () => reset(1);
+})();
+</script>
+</body>
+</html>

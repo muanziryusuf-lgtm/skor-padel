@@ -1,0 +1,73 @@
+/* Papan skor PC - desain sama dengan aplikasi HP v1.24 */
+body.board { overflow: hidden; user-select: none; }
+body.board #app { height: 100vh; display: flex; flex-direction: column; padding: 1.4vh 1.2vw 1.4vh; }
+
+/* bar atas: logo | status | komentator + timer */
+.bar { position: relative; height: 9vh; flex-shrink: 0; display: flex; align-items: center; }
+.bar .logo { height: 8vh; width: auto; position: relative; z-index: 1; }
+.bar .status { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  color: var(--ball); font-family: Arial, var(--cond); font-weight: 800; letter-spacing: .12em; font-size: 5.6vh; white-space: nowrap; padding: 0 30vw 0 12vw; }
+.bar .right { margin-left: auto; display: flex; align-items: center; position: relative; z-index: 1; }
+.btn { border: 0; border-radius: 1.4vh; color: #fff; font-family: Arial, var(--cond); font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.btn:hover { filter: brightness(1.15); }
+.btn:focus { outline: none; }
+.kom { height: 7.4vh; padding: 0 1.4vw; font-size: 2.6vh; background: #3a2a5c; border: 2px solid #7b5cc4; margin-right: 1vw; }
+.timer { height: 7.4vh; padding: 0 1vw; font-size: 3.6vh; background: #1d2330; border: 2px solid #3a4558; font-family: Consolas, "Courier New", monospace; min-width: 12.5vw; justify-content: space-between; }
+.timer .tg { font-family: Arial, sans-serif; font-size: 2.8vh; margin-right: 1.2vw; }
+.timer.paused { color: #b8c2cc; }
+
+/* panel tim + kolom tengah */
+.panels { flex: 1; display: flex; min-height: 0; margin-top: 1.2vh; }
+.panel { flex: 1; min-width: 0; border-radius: 2.6vh; padding: 1.6vh 1.2vw 1.2vh; display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; }
+.panel.c0 { background: var(--green); } .panel.c1 { background: var(--blue); }
+.panel.flash { animation: flash .3s ease-out; }
+.namerow { display: flex; align-items: center; justify-content: center; max-width: 100%; font-family: Arial, var(--cond); font-weight: 800; font-size: 6.4vh; line-height: 1.15; }
+.namerow .sball { width: 5.8vh; height: 5.8vh; margin-right: 1.2vw; flex-shrink: 0; }
+.namerow .sball.off { display: none; }
+.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badges { display: flex; flex-direction: column; align-items: center; }
+.badge { margin-top: .8vh; background: #f5b700; color: #1a1a1a; border-radius: 3vh; padding: .5vh 1.6vw; font-family: Arial, var(--cond); font-weight: 800; font-size: 2.8vh; display: none; }
+.badge.show { display: block; }
+.badge.juara { border-radius: 1.4vh; font-size: 4vh; padding: .6vh 2.4vw; letter-spacing: .1em; box-shadow: 0 .6vh 1.6vh rgba(0,0,0,.35); }
+.tag { font-size: 2.2vh; color: rgba(255,255,255,.85); font-weight: 700; text-align: center; font-family: Arial, sans-serif; }
+.tag:empty { display: none; }
+.point { flex: 1; min-height: 0; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; font-weight: 700; line-height: 1; color: #fff;
+  font-size: 30vh; white-space: nowrap; }
+.point span { display: block; transform: translateY(.02em); }
+
+.mid { width: 15vw; flex-shrink: 0; margin: 0 1vw; display: flex; flex-direction: column; align-items: stretch; justify-content: center; padding: 4vh 0 4vh; }
+.setnum { height: 10vh; flex-shrink: 0; background: #f5b700; color: #111; border-radius: 1.8vh; display: flex; align-items: center; justify-content: center;
+  font-family: Arial, var(--cond); font-weight: 800; font-size: 5.6vh; letter-spacing: .08em; box-shadow: 0 0 2.4vh rgba(245, 183, 0, .4); white-space: nowrap; overflow: hidden; }
+.mlab { text-align: center; color: #b8c2cc; font-family: Arial, var(--cond); font-weight: 700; font-size: 2.7vh; letter-spacing: .22em; margin: 1.6vh 0 .8vh; flex-shrink: 0; white-space: nowrap; }
+.mrow { display: flex; min-height: 0; }
+.mrow.game { flex: 1; max-height: 24vh; }
+.mrow.set { height: 10.4vh; flex-shrink: 0; }
+.mbox { flex: 1; min-width: 0; border-radius: 1.8vh; display: flex; align-items: center; justify-content: center; color: #fff; font-family: Arial, var(--cond); font-weight: 800; line-height: 1; overflow: hidden; }
+.mbox + .mbox { margin-left: .6vw; }
+.mbox.c0 { background: var(--green); } .mbox.c1 { background: var(--blue); }
+.mrow.set .mbox { font-size: 7.4vh; }
+.faultbtn { height: 7.4vh; flex-shrink: 0; margin-top: 2.2vh; background: #b8860b; font-size: 2.8vh; border-radius: 1.6vh; }
+
+/* tombol bawah */
+.bottom { display: flex; height: 6.8vh; flex-shrink: 0; margin-top: 1.4vh; }
+.bottom .btn { flex: 1; font-size: 2.8vh; background: #2a3440; }
+.bottom .btn + .btn { margin-left: 1vw; }
+.bottom .btn.red { background: #7a1f1f; }
+.bottom .btn img { height: 3.4vh; margin-right: .7vw; }
+.bottom .btn .ic { margin-right: .6vw; font-size: 3vh; }
+
+/* dropdown komentator */
+.drop { position: fixed; z-index: 15; background: #1d2330; border: 1px solid #7b5cc4; border-radius: 12px; width: 440px; max-width: 90vw; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-family: system-ui, "Segoe UI", sans-serif; }
+.drop.show { display: block; }
+.drow { display: flex; align-items: center; padding: 6px 8px 6px 6px; }
+.drow + .drow { border-top: 1px solid #2d3546; }
+.drow .say { flex: 1; text-align: left; background: transparent; border: 2px solid transparent; color: #fff; font-size: 17px; font-weight: 700; padding: 10px; border-radius: 8px; cursor: pointer; }
+.drow .say.empty { color: #8a93a6; }
+.drow .edit { width: 48px; height: 40px; margin-left: 8px; background: #2d3546; border: 2px solid transparent; border-radius: 8px; color: #fff; font-size: 17px; cursor: pointer; }
+.drow button:focus, .drow button:hover { border-color: var(--ball); outline: none; }
+.dhint { color: #8a93a6; font-size: 12px; padding: 6px 12px 8px; }
+
+.qrbox { text-align: center; }
+.qrbox img { width: 240px; height: 240px; background: #fff; border-radius: 12px; padding: 8px; }
+.qrbox .url { font-size: 20px; margin-top: 10px; }
+.bar .status span { display: inline-block; white-space: nowrap; }
